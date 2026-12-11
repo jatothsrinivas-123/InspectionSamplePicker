@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Inspection Sample Picker Lab [HTML/JS]</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #F0F4F8;
+    color: #1E293B;
+    margin: 0;
+    padding: 20px;
+  }
+
+  .container {
+    max-width: 680px;
+    margin: 0 auto;
+    background: white;
+    padding: 28px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.07);
+  }
+
+  h2 { margin: 0 0 4px; color: #0F172A; font-size: 20px; }
+
+  .subtitle {
+    color: #64748B;
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+
+  .rule-badge {
+    display: inline-block;
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: #1D4ED8;
+    margin-bottom: 18px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin: 0 0 18px;
+  }
+
+  .item {
+    height: 54px;
+    background: #F8FAFC;
+    border: 2px solid #CBD5E1;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, transform 0.1s;
+    user-select: none;
+    position: relative;
+  }
+
+  .item:hover { transform: scale(1.05); border-color: #94A3B8; }
+
+  .item.target-hint { border-color: #93C5FD; background: #EFF6FF; }
+
+  .item.selected {
+    background: #10B981;
+    color: white;
+    border-color: #059669;
+    cursor: default;
+  }
+
+  .item.wrong {
+    background: #FEE2E2;
+    border-color: #FCA5A5;
+    animation: shake 0.3s;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+
+  .item .badge {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-size: 9px;
+    font-weight: normal;
+    color: #94A3B8;
+  }
+
+  .item.target-hint .badge { color: #3B82F6; font-weight: bold; }
+  .item.selected .badge { color: rgba(255,255,255,0.8); }
+
+  #feedback {
+    font-weight: bold;
+    text-align: center;
+    min-height: 26px;
+    font-size: 15px;
+    margin-bottom: 14px;
+  }
+
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .progress-bar-wrap {
+    flex: 1;
+    height: 10px;
+    background: #E2E8F0;
+    border-radius: 9999px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: #10B981;
+    border-radius: 9999px;
+    transition: width 0.3s;
+  }
+
+  .progress-label { font-size: 12px; color: #64748B; white-space: nowrap; }
+
+  .btn-row { text-align: center; }
+
+  button {
+    padding: 8px 22px;
+    background: #64748B;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: inherit;
+    transition: background 0.2s;
+  }
+
+  button:hover { background: #475569; }
+
+  .legend {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    margin-top: 14px;
+    font-size: 12px;
+    color: #64748B;
+  }
+
+  .leg-dot {
+    width: 12px; height: 12px;
+    border-radius: 3px;
+    display: inline-block;
+    margin-right: 5px;
+    vertical-align: middle;
+    border: 1px solid rgba(0,0,0,0.1);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>🔍 Inspection Sample Picker Lab</h2>
+  <p class="subtitle">Select quality sample items from the manufacturing batch using the systematic sampling rule.</p>
+  <div class="rule-badge">Sampling Rule: Select every <strong>4th</strong> item (items 4, 8, 12, 16, 20)</div>
+
+  <div class="grid" id="batchGrid"></div>
+
+  <div class="progress-row">
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressFill"></div>
+    </div>
+    <span class="progress-label" id="progressLabel">0 / 5 samples selected</span>
+  </div>
+
+  <div id="feedback"></div>
+
+  <div class="legend">
+    <span><span class="leg-dot" style="background:#F8FAFC; border-color:#93C5FD;"></span>Required sample</span>
+    <span><span class="leg-dot" style="background:#10B981;"></span>Selected ✓</span>
+    <span><span class="leg-dot" style="background:#FEE2E2; border-color:#FCA5A5;"></span>Wrong selection</span>
+  </div>
+
+  <div class="btn-row" style="margin-top:16px">
+    <button onclick="resetGrid()">Reset Board</button>
+  </div>
+</div>
+
+<script>
+  const interval = 4;
+  const totalItems = 20;
+  const requiredCount = totalItems / interval;
+  let selectedCount = 0;
+
+  const grid = document.getElementById("batchGrid");
+
+  function buildGrid() {
+    grid.innerHTML = "";
+    selectedCount = 0;
+    updateProgress();
+    document.getElementById("feedback").innerText = "";
+    document.getElementById("feedback").style.color = "";
+
+    for (let i = 1; i <= totalItems; i++) {
+      const div = document.createElement("div");
+      div.className = "item" + (i % interval === 0 ? " target-hint" : "");
+      div.innerHTML = `${i}<span class="badge">${i % interval === 0 ? "★" : ""}</span>`;
+      div.dataset.num = i;
+      div.onclick = () => handleClick(div, i);
+      grid.appendChild(div);
+    }
+  }
+
+  function handleClick(div, num) {
+    if (div.classList.contains("selected")) return;
+
+    const fb = document.getElementById("feedback");
+
+    if (num % interval === 0) {
+      div.classList.add("selected");
+      div.onclick = null;
+      selectedCount++;
+      updateProgress();
+
+      if (selectedCount === requiredCount) {
+        fb.innerText = "🎉 All required inspection samples successfully selected! Batch QC complete.";
+        fb.style.color = "#10B981";
+      } else {
+        fb.innerText = `✅ Item #${num} selected. ${requiredCount - selectedCount} sample(s) remaining.`;
+        fb.style.color = "#3B82F6";
+      }
+    } else {
+      div.classList.add("wrong");
+      setTimeout(() => div.classList.remove("wrong"), 600);
+      fb.innerText = `❌ Item #${num} is not a required sample. Select every ${interval}th item.`;
+      fb.style.color = "#DC2626";
+    }
+  }
+
+  function updateProgress() {
+    const pct = (selectedCount / requiredCount) * 100;
+    document.getElementById("progressFill").style.width = pct + "%";
+    document.getElementById("progressLabel").innerText =
+      `${selectedCount} / ${requiredCount} samples selected`;
+  }
+
+  function resetGrid() {
+    buildGrid();
+  }
+
+  buildGrid();
+</script>
+</body>
+</html>
